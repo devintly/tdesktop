@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_peer_search.h"
 
+#include "settings.h"
+
 #include "api/api_single_message_search.h"
 #include "apiwrap.h"
 #include "data/data_session.h"
@@ -55,7 +57,8 @@ void PeerSearch::request(
 	cache.requested = true;
 	cache.result.query = _query;
 	if (_type != Type::WithSponsored
-		|| _query.size() < kMinSponsoredQueryLength) {
+		|| _query.size() < kMinSponsoredQueryLength
+		|| GetEnhancedBool("disable_ads")) {
 		cache.sponsoredReady = true;
 	} else {
 		requestSponsored();
@@ -103,6 +106,10 @@ void PeerSearch::requestSponsored() {
 	).done([=](
 			const MTPcontacts_SponsoredPeers &result,
 			mtpRequestId requestId) {
+		if (GetEnhancedBool("disable_ads")) {
+			finishSponsored(requestId, PeerSearchResult{});
+			return;
+		}
 		result.match([&](const MTPDcontacts_sponsoredPeersEmpty &) {
 			finishSponsored(requestId, PeerSearchResult{});
 		}, [&](const MTPDcontacts_sponsoredPeers &data) {

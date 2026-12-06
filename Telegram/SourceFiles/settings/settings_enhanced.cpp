@@ -32,6 +32,7 @@ https://github.com/TDesktop-x64/tdesktop/blob/dev/LEGAL
 #include "core/enhanced_settings.h"
 #include "core/application.h"
 #include "storage/localstorage.h"
+#include "data/components/sponsored_messages.h"
 #include "data/data_session.h"
 #include "main/main_session.h"
 #include "layout/layout_item_base.h"
@@ -609,6 +610,45 @@ namespace Settings {
 		}) | rpl::on_next([=](bool enabled) {
 			SetEnhancedValue("hide_stories", enabled);
 			EnhancedSettings::Write();
+		}, container->lifetime());
+
+		auto antialiasBtn = AddButtonWithIcon(
+				container,
+				tr::lng_settings_disable_font_antialias(),
+				st::settingsButtonNoIcon
+		);
+		antialiasBtn->setColorOverride(QColor(255, 0, 0));
+		antialiasBtn->toggleOn(
+				rpl::single(GetEnhancedBool("disable_font_antialias"))
+		)->toggledValue(
+		) | rpl::filter([](bool enabled) {
+			return (enabled != GetEnhancedBool("disable_font_antialias"));
+		}) | rpl::on_next([=](bool enabled) {
+			SetEnhancedValue("disable_font_antialias", enabled);
+			EnhancedSettings::Write();
+			controller->show(Ui::MakeConfirmBox({
+				.text = tr::lng_settings_need_restart(),
+				.confirmed = [] { Core::Restart(); },
+				.confirmText = tr::lng_settings_restart_now(),
+				.cancelText = tr::lng_settings_restart_later(),
+			}));
+		}, container->lifetime());
+
+		AddButtonWithIcon(
+				container,
+				tr::lng_settings_disable_ads(),
+				st::settingsButtonNoIcon
+		)->toggleOn(
+				rpl::single(GetEnhancedBool("disable_ads"))
+		)->toggledValue(
+		) | rpl::filter([](bool enabled) {
+			return (enabled != GetEnhancedBool("disable_ads"));
+		}) | rpl::on_next([=](bool enabled) {
+			SetEnhancedValue("disable_ads", enabled);
+			EnhancedSettings::Write();
+			if (enabled) {
+				controller->session().sponsoredMessages().clear();
+			}
 		}, container->lifetime());
 
 		AddSkip(container);

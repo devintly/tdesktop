@@ -141,6 +141,9 @@ namespace EnhancedSettings {
 		if (!readCustomFile()) {
 			WriteDefaultCustomFile();
 		}
+		if (!gEnhancedOptions.contains("disable_ads")) {
+			SetEnhancedValue("disable_ads", true);
+		}
 	}
 
 	void Manager::write(bool force) {
@@ -180,6 +183,9 @@ namespace EnhancedSettings {
 		}
 
 		loadSettings(settings);
+		if (!settings.contains(qsl("disable_ads"))) {
+			SetEnhancedValue("disable_ads", true);
+		}
 
 		ReadOption(settings, "net_speed_boost", [&](auto v) {
 			if (v.isDouble()) {
@@ -327,12 +333,17 @@ namespace EnhancedSettings {
 		settings.insert(qsl("update_url"), "");
 		settings.insert(qsl("send_unformatted"), false);
 		settings.insert(qsl("who_reacted_top"), false);
+		settings.insert(qsl("disable_font_antialias"), false);
+		settings.insert(qsl("disable_ads"), true);
 
 		auto document = QJsonDocument();
 		document.setObject(settings);
 		file.write(document.toJson(QJsonDocument::Indented));
 
 		loadSettings(settings);
+		if (!settings.contains(qsl("disable_ads"))) {
+			SetEnhancedValue("disable_ads", true);
+		}
 	}
 
 	void Manager::writeCurrentSettings() {
@@ -384,6 +395,8 @@ namespace EnhancedSettings {
 		settings.insert(qsl("update_url"), GetEnhancedString("update_url"));
 		settings.insert(qsl("send_unformatted"), GetEnhancedBool("send_unformatted"));
 		settings.insert(qsl("who_reacted_top"), GetEnhancedBool("who_reacted_top"));
+		settings.insert(qsl("disable_font_antialias"), GetEnhancedBool("disable_font_antialias"));
+		settings.insert(qsl("disable_ads"), GetEnhancedBool("disable_ads"));
 
 		auto document = QJsonDocument();
 		document.setObject(settings);

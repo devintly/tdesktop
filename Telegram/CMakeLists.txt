@@ -10,6 +10,21 @@ init_non_host_target(Telegram)
 add_subdirectory(lib_rpl)
 add_subdirectory(lib_crl)
 add_subdirectory(lib_base)
+set(_lib_ui_font_header "${CMAKE_CURRENT_SOURCE_DIR}/lib_ui/ui/style/style_core_font.h")
+file(READ "${_lib_ui_font_header}" _lib_ui_font_header_content)
+string(FIND "${_lib_ui_font_header_content}" "SetDisableFontAntialias" _lib_ui_patch_applied)
+if(_lib_ui_patch_applied EQUAL -1)
+    find_package(Git REQUIRED)
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_SOURCE_DIR}/Patches/lib_ui_disable_font_antialias.patch"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/lib_ui"
+        RESULT_VARIABLE _lib_ui_patch_result
+    )
+    if(NOT _lib_ui_patch_result EQUAL 0)
+        message(FATAL_ERROR "Failed to apply lib_ui_disable_font_antialias.patch")
+    endif()
+endif()
+
 add_subdirectory(lib_ui)
 add_subdirectory(lib_tl)
 add_subdirectory(lib_spellcheck)

@@ -1,0 +1,48 @@
+﻿diff --git a/ui/style/style_core_font.cpp b/ui/style/style_core_font.cpp
+index 2b79c0b..c3efa46 100644
+--- a/ui/style/style_core_font.cpp
++++ b/ui/style/style_core_font.cpp
+@@ -401,6 +401,11 @@ struct Metrics {
+ 		font.setStrikeOut(flags & FontFlag::StrikeOut);
+ 	}
+ 
++	if (FontAntialiasDisabled) {
++		font.setStyleStrategy(QFont::StyleStrategy(
++			font.styleStrategy() | QFont::NoAntialias));
++	}
++
+ 	const auto index = (family == Custom) ? 0 : RegisterFontFamily(family);
+ 	return {
+ 		.font = font,
+@@ -414,8 +419,18 @@ struct Metrics {
+ 	};
+ }
+ 
++bool FontAntialiasDisabled = false;
++
+ } // namespace
+ 
++void SetDisableFontAntialias(bool disabled) {
++	FontAntialiasDisabled = disabled;
++}
++
++bool DisableFontAntialias() {
++	return FontAntialiasDisabled;
++}
++
+ void StartFonts() {
+ 	if (Started) {
+ 		return;
+diff --git a/ui/style/style_core_font.h b/ui/style/style_core_font.h
+index 9800a5b..74d5042 100644
+--- a/ui/style/style_core_font.h
++++ b/ui/style/style_core_font.h
+@@ -62,6 +62,8 @@ void NotifyElided(const QString &text, int width);
+ namespace style::internal {
+ 
+ void StartFonts();
++void SetDisableFontAntialias(bool disabled);
++[[nodiscard]] bool DisableFontAntialias();
+ 
+ void DestroyFonts();
+ int RegisterFontFamily(const QString &family);

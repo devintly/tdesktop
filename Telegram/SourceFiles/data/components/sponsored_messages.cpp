@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/components/sponsored_messages.h"
 
+#include "settings.h"
+
 #include "api/api_peer_search.h" // SponsoredSearchResult
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
@@ -302,6 +304,9 @@ HistoryItem *SponsoredMessages::injectItem(
 }
 
 bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
+	if (GetEnhancedBool("disable_ads")) {
+		return false;
+	}
 	if (history->peer->isChannel()) {
 		return true;
 	} else if (const auto user = history->peer->asUser()) {
@@ -311,11 +316,17 @@ bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
 }
 
 bool SponsoredMessages::canHaveFor(not_null<HistoryItem*> item) const {
+	if (GetEnhancedBool("disable_ads")) {
+		return false;
+	}
 	return item->history()->peer->isBroadcast()
 		&& item->isRegular();
 }
 
 bool SponsoredMessages::isTopBarFor(not_null<History*> history) const {
+	if (GetEnhancedBool("disable_ads")) {
+		return false;
+	}
 	if (peerIsUser(history->peer->id)) {
 		if (const auto user = history->peer->asUser()) {
 			return user->isBot();
@@ -499,6 +510,9 @@ void SponsoredMessages::parseForVideo(
 
 SponsoredForNews SponsoredMessages::parseForNews(
 		const MTPmessages_sponsoredMessages &list) const {
+	if (GetEnhancedBool("disable_ads")) {
+		return {};
+	}
 	return list.match([&](const MTPDmessages_sponsoredMessages &data) {
 		_session->data().processUsers(data.vusers());
 		_session->data().processChats(data.vchats());
@@ -521,6 +535,9 @@ SponsoredForNews SponsoredMessages::parseForNews(
 
 SponsoredForVideo SponsoredMessages::prepareForVideo(
 		not_null<PeerData*> peer) {
+	if (GetEnhancedBool("disable_ads")) {
+		return {};
+	}
 	const auto i = _dataForVideo.find(peer);
 	if (i == end(_dataForVideo) || i->second.entries.empty()) {
 		return {};

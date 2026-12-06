@@ -321,6 +321,13 @@ Application::~Application() {
 
 void Application::run() {
 	EnhancedSettings::Start();
+	if (GetEnhancedBool("disable_font_antialias")) {
+		style::internal::SetDisableFontAntialias(true);
+		auto font = QApplication::font();
+		font.setStyleStrategy(QFont::StyleStrategy(
+			font.styleStrategy() | QFont::NoAntialias));
+		QApplication::setFont(font);
+	}
 	// Depends on OpenSSL on macOS, so on ThirdParty::start().
 	// Depends on notifications settings.
 	_notifications = std::make_unique<Window::Notifications::System>();
