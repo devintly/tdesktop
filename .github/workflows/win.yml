@@ -82,10 +82,19 @@ jobs:
           exit 0
 
       - name: Prepare directories.
+        shell: pwsh
         run: |
-          mkdir "%GITHUB_WORKSPACE%\TBuild\Libraries"
-          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>"%GITHUB_ENV%"
-          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>"%GITHUB_ENV%"
+          $ErrorActionPreference = 'Stop'
+          $buildRoot = 'C:\TBuild'
+          $workspaceBuild = Join-Path $env:GITHUB_WORKSPACE 'TBuild'
+          if (-not (Test-Path -LiteralPath $buildRoot)) {
+            New-Item -ItemType Directory -Path "$buildRoot\Libraries" -Force | Out-Null
+          }
+          if (-not (Test-Path -LiteralPath $workspaceBuild)) {
+            New-Item -ItemType Junction -Path $workspaceBuild -Target $buildRoot | Out-Null
+          }
+          "TBUILD=$buildRoot" >> $env:GITHUB_ENV
+          "LibrariesPath=$buildRoot\Libraries\win64" >> $env:GITHUB_ENV
 
       - name: Get repository name.
         shell: bash
@@ -101,27 +110,7 @@ jobs:
       - name: Use stable build directory.
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $buildRoot = 'C:\TBuild'
-          $workspaceBuild = Join-Path $env:GITHUB_WORKSPACE 'TBuild'
-          if (Test-Path -LiteralPath $buildRoot) {
-            throw "The disposable runner must start without $buildRoot."
-          }
-
-          Move-Item -LiteralPath $workspaceBuild -Destination $buildRoot -ErrorAction SilentlyContinue
-          if (Test-Path -LiteralPath $workspaceBuild) {
-            robocopy $workspaceBuild $buildRoot /MOVE /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-            if ($LASTEXITCODE -ge 8) {
-              throw "robocopy failed with exit code $LASTEXITCODE"
-            }
-            if (Test-Path -LiteralPath $workspaceBuild) {
-              Remove-Item -LiteralPath $workspaceBuild -Recurse -Force
-            }
-          }
-          New-Item -ItemType Junction -Path $workspaceBuild -Target $buildRoot | Out-Null
-
-          "TBUILD=$buildRoot" >> $env:GITHUB_ENV
-          "LibrariesPath=$buildRoot\Libraries\win64" >> $env:GITHUB_ENV
+          Write-Host "Using $env:TBUILD directly."
 
       - name: First set up.
         shell: bash
