@@ -105,7 +105,7 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+          path: TBuild/${{ env.REPO_NAME }}
 
       - name: Use stable build directory.
         shell: pwsh
