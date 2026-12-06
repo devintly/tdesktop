@@ -108,7 +108,16 @@ jobs:
             throw "The disposable runner must start without $buildRoot."
           }
 
-          Move-Item -LiteralPath $workspaceBuild -Destination $buildRoot
+          Move-Item -LiteralPath $workspaceBuild -Destination $buildRoot -ErrorAction SilentlyContinue
+          if (Test-Path -LiteralPath $workspaceBuild) {
+            robocopy $workspaceBuild $buildRoot /MOVE /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) {
+              throw "robocopy failed with exit code $LASTEXITCODE"
+            }
+            if (Test-Path -LiteralPath $workspaceBuild) {
+              Remove-Item -LiteralPath $workspaceBuild -Recurse -Force
+            }
+          }
           New-Item -ItemType Junction -Path $workspaceBuild -Target $buildRoot | Out-Null
 
           "TBUILD=$buildRoot" >> $env:GITHUB_ENV
