@@ -197,24 +197,6 @@ jobs:
           path: TBuild/Libraries/win64
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
-      - name: Prepare private packer header.
-        id: packer-private
-        if: env.ONLY_CACHE == 'false'
-        shell: pwsh
-        env:
-          PACKER_PRIVATE_HEADER: ${{ secrets.PACKER_PRIVATE_HEADER }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:PACKER_PRIVATE_HEADER)) {
-            throw 'Missing required secret: PACKER_PRIVATE_HEADER'
-          }
-
-          $privateDirectory = Join-Path $env:TBUILD 'DesktopPrivate'
-          New-Item -ItemType Directory -Path $privateDirectory -Force | Out-Null
-          [System.IO.File]::WriteAllText(
-            (Join-Path $privateDirectory 'packer_private.h'),
-            $env:PACKER_PRIVATE_HEADER,
-            [System.Text.UTF8Encoding]::new($false))
-
       - name: Telegram Desktop build.
         if: env.ONLY_CACHE == 'false'
         env:
@@ -241,23 +223,18 @@ jobs:
           -D DESKTOP_APP_SPECIAL_TARGET=win64 ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
           -D CMAKE_COMPILE_WARNING_AS_ERROR=ON ^
-          -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
 
           cmake --build ..\out --config Release --parallel
-
-      - name: Remove private packer header.
-        if: always() && steps.packer-private.outcome == 'success'
-        shell: pwsh
-        run: Remove-Item -LiteralPath (Join-Path $env:TBUILD 'DesktopPrivate/packer_private.h') -Force
 
       - name: Collect debugging symbols.
         if: env.ONLY_CACHE == 'false' && (env.UPLOAD_ARTIFACT == 'true' || github.ref == 'refs/heads/nightly')
         run: |
           set "OUT=%TBUILD%\%REPO_NAME%\out\Release"
           mkdir symbols\modules\x64
-          for %%F in (64Gram.exe 64Gram.pdb Updater.exe Updater.pdb) do (
+          for %%F in (64Gram.exe 64Gram.pdb) do (
             copy /b "%OUT%\%%F" symbols\ || exit /b 1
           )
           for %%F in (TelegramWidgetHelper.exe TelegramWidgetHelper.pdb) do (
@@ -284,21 +261,6 @@ jobs:
             throw 'AppVersionStr was not found in version.h.'
           }
           "RELEASE_VERSION=$($Matches[1])" >> $env:GITHUB_ENV
-          if ($versionHeader -notmatch '(?m)^constexpr auto AppVersion = (\d+);') {
-            throw 'AppVersion was not found in version.h.'
-          }
-          "PACK_VERSION=$($Matches[1])" >> $env:GITHUB_ENV
-
-          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
-          if (-not $iscc) {
-            $iscc = @(
-              "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
-              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
-            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-          }
-          if (-not $iscc) { throw 'Inno Setup compiler was not found.' }
-          "ISCC=$iscc" >> $env:GITHUB_ENV
 
           $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
           if (-not $sevenZip) {
@@ -306,9 +268,6 @@ jobs:
           }
           if (-not (Test-Path -LiteralPath $sevenZip)) { throw '7-Zip was not found.' }
           "SEVEN_ZIP=$sevenZip" >> $env:GITHUB_ENV
-
-          python -m pip install --disable-pip-version-check git-archive-all==1.23.1
-          if ($LASTEXITCODE -ne 0) { throw 'Could not install git-archive-all.' }
 
       - name: Package release artifacts.
         if: env.ONLY_CACHE == 'false' && (env.UPLOAD_ARTIFACT == 'true' || github.ref == 'refs/heads/nightly')
@@ -318,14 +277,7 @@ jobs:
           mkdir "%ARTIFACT_DIR%" || exit /b 1
           cd /d "%OUT%" || exit /b 1
 
-          "%ISCC%" /dMyAppVersion=%RELEASE_VERSION% /dMyAppVersionZero=%RELEASE_VERSION% /dMyAppVersionFull=%RELEASE_VERSION% "/dReleasePath=%OUT%" /dMyBuildTarget=win64 "/O%ARTIFACT_DIR%" "%TBUILD%\%REPO_NAME%\Telegram\build\setup.iss" || exit /b 1
-
-          "%SEVEN_ZIP%" a -tzip "%ARTIFACT_DIR%\64Gram_%RELEASE_VERSION%_x64.zip" 64Gram.exe Updater.exe "modules\x64\d3d\d3dcompiler_47.dll" "modules\x64\TelegramWidgetHelper.exe" -mx=7 -mm=Deflate64 || exit /b 1
-
-          Packer_zstd.exe -path 64Gram.exe -path Updater.exe -path "modules\x64\d3d\d3dcompiler_47.dll" -path "modules\x64\TelegramWidgetHelper.exe" -version %PACK_VERSION% || exit /b 1
-          move "tupdate%PACK_VERSION%" "%ARTIFACT_DIR%\" || exit /b 1
-
-          python -m git_archive_all -C "%TBUILD%\%REPO_NAME%" "%ARTIFACT_DIR%\64Gram-%RELEASE_VERSION%-full.tar.gz" || exit /b 1
+          "%SEVEN_ZIP%" a -tzip "%ARTIFACT_DIR%\64Gram_%RELEASE_VERSION%_x64.zip" 64Gram.exe "modules\x64\d3d\d3dcompiler_47.dll" "modules\x64\TelegramWidgetHelper.exe" -mx=7 -mm=Deflate64 || exit /b 1
 
       - uses: actions/upload-artifact@v7
         name: Upload release artifacts.
