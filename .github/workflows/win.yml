@@ -60,6 +60,7 @@ jobs:
       ARTIFACT_NAME: "Telegram x64"
       UPLOAD_ARTIFACT: "true"
       ONLY_CACHE: "false"
+      SKIP_DUMPSYMS: "1"
 
     defaults:
       run:
