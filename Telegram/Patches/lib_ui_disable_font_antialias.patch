@@ -2,7 +2,15 @@ diff --git a/ui/style/style_core_font.cpp b/ui/style/style_core_font.cpp
 index 2b79c0b..c3efa46 100644
 --- a/ui/style/style_core_font.cpp
 +++ b/ui/style/style_core_font.cpp
-@@ -401,6 +401,11 @@ struct Metrics {
+@@ -88,6 +88,7 @@ ResolvedFont::ResolvedFont(FontResolveResult result, FontVariants *modified)
+ namespace {
+ 
+ bool Started = false;
++bool FontAntialiasDisabled = false;
+ 
+ base::flat_map<QString, int> FontFamilyIndices;
+ std::vector<QString> FontFamilies;
+@@ -401,6 +402,11 @@ struct Metrics {
  		font.setStrikeOut(flags & FontFlag::StrikeOut);
  	}
  
@@ -14,12 +22,10 @@ index 2b79c0b..c3efa46 100644
  	const auto index = (family == Custom) ? 0 : RegisterFontFamily(family);
  	return {
  		.font = font,
-@@ -414,8 +419,18 @@ struct Metrics {
+@@ -414,8 +420,16 @@ struct Metrics {
  	};
  }
  
-+bool FontAntialiasDisabled = false;
-+
  } // namespace
  
 +void SetDisableFontAntialias(bool disabled) {
