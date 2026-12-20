@@ -333,6 +333,8 @@ namespace EnhancedSettings {
 		settings.insert(qsl("update_url"), "");
 		settings.insert(qsl("send_unformatted"), false);
 		settings.insert(qsl("who_reacted_top"), false);
+		settings.insert(qsl("exclude_archive_unread"), false);
+		settings.insert(qsl("hide_archive_unread"), false);
 		settings.insert(qsl("disable_font_antialias"), false);
 		settings.insert(qsl("disable_ads"), true);
 
@@ -395,6 +397,8 @@ namespace EnhancedSettings {
 		settings.insert(qsl("update_url"), GetEnhancedString("update_url"));
 		settings.insert(qsl("send_unformatted"), GetEnhancedBool("send_unformatted"));
 		settings.insert(qsl("who_reacted_top"), GetEnhancedBool("who_reacted_top"));
+		settings.insert(qsl("exclude_archive_unread"), GetEnhancedBool("exclude_archive_unread"));
+		settings.insert(qsl("hide_archive_unread"), GetEnhancedBool("hide_archive_unread"));
 		settings.insert(qsl("disable_font_antialias"), GetEnhancedBool("disable_font_antialias"));
 		settings.insert(qsl("disable_ads"), GetEnhancedBool("disable_ads"));
 
