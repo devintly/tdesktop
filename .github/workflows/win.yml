@@ -213,7 +213,7 @@ jobs:
             exit /b 1
           )
 
-          cd %TBUILD%\%REPO_NAME%\Telegram
+          cd /d "%TBUILD%\%REPO_NAME%\Telegram" || exit /b 1
 
           call configure.bat ^
           x64 ^
