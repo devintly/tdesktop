@@ -662,28 +662,6 @@ namespace Settings {
 			RepaintArchive();
 		}, container->lifetime());
 
-		auto antialiasBtn = AddButtonWithIcon(
-				container,
-				tr::lng_settings_disable_font_antialias(),
-				st::settingsButtonNoIcon
-		);
-		antialiasBtn->setColorOverride(QColor(255, 0, 0));
-		antialiasBtn->toggleOn(
-				rpl::single(GetEnhancedBool("disable_font_antialias"))
-		)->toggledValue(
-		) | rpl::filter([](bool enabled) {
-			return (enabled != GetEnhancedBool("disable_font_antialias"));
-		}) | rpl::on_next([=](bool enabled) {
-			SetEnhancedValue("disable_font_antialias", enabled);
-			EnhancedSettings::Write();
-			controller->show(Ui::MakeConfirmBox({
-				.text = tr::lng_settings_need_restart(),
-				.confirmed = [] { Core::Restart(); },
-				.confirmText = tr::lng_settings_restart_now(),
-				.cancelText = tr::lng_settings_restart_later(),
-			}));
-		}, container->lifetime());
-
 		AddButtonWithIcon(
 				container,
 				tr::lng_settings_disable_ads(),
