@@ -12,6 +12,7 @@ jobs:
     env:
       ARTIFACT_NAME: "Telegram x64"
       UPLOAD_ARTIFACT: "true"
+      UPLOAD_SYMBOLS: "false"
       ONLY_CACHE: "false"
       SKIP_DUMPSYMS: "1"
 
@@ -29,10 +30,12 @@ jobs:
           wsl --shutdown 2> $null
           Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\Strawberry", "C:\Program Files\Java", "C:\Program Files\Eclipse Adoptium", "C:\Program Files\Zulu", "C:\Program Files\Microsoft SQL Server", "C:\Program Files (x86)\Microsoft SQL Server", "C:\Program Files\Azure Cosmos DB Emulator", "C:\Program Files\Microsoft SDKs\Azure", "C:\Program Files (x86)\Android", "C:\ProgramData\chocolatey", "C:\Program Files\OpenSSL" -Recurse -Force -ErrorAction SilentlyContinue
           # The _Instances registry is how vswhere finds Visual Studio.
           Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
-          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          $dFree = if (Get-PSDrive D -ErrorAction SilentlyContinue) { ('{0:N1} GB' -f ((Get-PSDrive D).Free / 1GB)) } else { 'n/a' }
+          Write-Host ('C: {0:N1} GB -> {1:N1} GB free | D: {2} free' -f $before, ((Get-PSDrive C).Free / 1GB), $dFree)
           exit 0
 
       - name: Prepare directories.
@@ -150,6 +153,39 @@ jobs:
           path: TBuild/Libraries/win64
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
+      - name: Prepare build disk space.
+        if: env.ONLY_CACHE == 'false'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $thirdParty = Join-Path $env:TBUILD 'ThirdParty'
+          foreach ($dir in @('msys64', 'jom', 'gyp', 'yasm', 'nasm', 'ninja', 'perl', 'meson')) {
+            $target = Join-Path $thirdParty $dir
+            if (Test-Path -LiteralPath $target) {
+              Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+          $cargoPath = Join-Path $thirdParty 'rust\cargo\bin\cargo.exe'
+          if (-not (Test-Path -LiteralPath $cargoPath)) {
+            throw "Required Rust toolchain missing: $cargoPath"
+          }
+          $cFreeGB = (Get-PSDrive C).Free / 1GB
+          $dDrive = Get-PSDrive D -ErrorAction SilentlyContinue
+          $dFreeGB = if ($dDrive) { $dDrive.Free / 1GB } else { 0 }
+          Write-Host ('Before build -> C: {0:N1} GB free | D: {1:N1} GB free' -f $cFreeGB, $dFreeGB)
+          $outLink = Join-Path (Join-Path $env:TBUILD $env:REPO_NAME) 'out'
+          if ($dDrive -and $dFreeGB -gt $cFreeGB -and $dFreeGB -ge 30) {
+            if (-not (Test-Path -LiteralPath 'D:\out')) {
+              New-Item -ItemType Directory -Path 'D:\out' -Force | Out-Null
+            }
+            if (-not (Test-Path -LiteralPath $outLink)) {
+              New-Item -ItemType Junction -Path $outLink -Target 'D:\out' | Out-Null
+            }
+            Write-Host 'Using D:\out for build artifacts.'
+          } else {
+            Write-Host 'Using C:\TBuild\tdesktop\out for build artifacts.'
+          }
+
       - name: Telegram Desktop build.
         if: env.ONLY_CACHE == 'false'
         env:
@@ -165,11 +201,6 @@ jobs:
             echo Missing required secret: TDESKTOP_API_HASH
             exit /b 1
           )
-
-          if exist "%TBUILD%\ThirdParty\msys64" rmdir /S /Q "%TBUILD%\ThirdParty\msys64"
-          if exist "%TBUILD%\ThirdParty\rust" rmdir /S /Q "%TBUILD%\ThirdParty\rust"
-          if not exist "D:\out" mkdir "D:\out"
-          if not exist "%TBUILD%\%REPO_NAME%\out" mklink /J "%TBUILD%\%REPO_NAME%\out" "D:\out"
 
           cd /d "%TBUILD%\%REPO_NAME%\Telegram" || exit /b 1
 
@@ -189,7 +220,7 @@ jobs:
           cmake --build ..\out --config Release -- /m:2 /p:CL_MPCount=2
 
       - name: Collect debugging symbols.
-        if: env.ONLY_CACHE == 'false' && (env.UPLOAD_ARTIFACT == 'true' || github.ref == 'refs/heads/nightly')
+        if: env.ONLY_CACHE == 'false' && env.UPLOAD_SYMBOLS == 'true' && (env.UPLOAD_ARTIFACT == 'true' || github.ref == 'refs/heads/nightly')
         run: |
           set "OUT=%TBUILD%\%REPO_NAME%\out\Release"
           mkdir symbols\modules\x64
@@ -201,7 +232,7 @@ jobs:
           )
 
       - name: Upload debugging symbols.
-        if: env.ONLY_CACHE == 'false' && (env.UPLOAD_ARTIFACT == 'true' || github.ref == 'refs/heads/nightly')
+        if: env.ONLY_CACHE == 'false' && env.UPLOAD_SYMBOLS == 'true' && (env.UPLOAD_ARTIFACT == 'true' || github.ref == 'refs/heads/nightly')
         uses: actions/upload-artifact@v7
         with:
           name: 64Gram-symbols-windows-x64-${{ github.sha }}
